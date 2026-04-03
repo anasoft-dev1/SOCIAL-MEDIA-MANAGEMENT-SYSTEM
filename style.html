@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialFlow | Advanced Platform Management</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        dark: '#0f172a',
+                        surface: '#1e293b',
+                        twitter: '#1DA1F2',
+                        facebook: '#1877F2',
+                        instagram: '#E4405F',
+                        tiktok: '#000000'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { transition: background-color 0.3s, color 0.3s; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Modal Backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+        
+        /* Loader */
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #6366f1; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Toast */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 60; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: white; color: #1e293b; padding: 1rem; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 0.75rem; min-width: 300px; border-left: 4px solid #6366f1; animation: slideIn 0.3s ease-out forwards; }
+        .dark .toast { background: #1e293b; color: white; }
+        .toast.success { border-left-color: #22c55e; }
+        .toast.error { border-left-color: #ef4444; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+</head>
+<body class="bg-gray-50 text-slate-800 dark:bg-dark dark:text-slate-100 h-screen overflow-hidden flex flex-col">
+
+    <div id="toast-container"></div>
+
+    <!-- LOGIN VIEW -->
+    <div id="view-login" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-50 dark:bg-dark hidden">
+        <div class="bg-white dark:bg-surface p-8 rounded-2xl shadow-xl w-full max-w-md fade-in border border-gray-100 dark:border-slate-700">
+            <div class="text-center mb-8">
+                <div class="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-lg mx-auto flex items-center justify-center text-white text-2xl mb-4"><i class="fa-solid fa-share-nodes"></i></div>
+                <h1 class="text-2xl font-bold">SocialFlow</h1>
+                <p class="text-gray-500 dark:text-gray-400 text-sm mt-2">Manage all your social media.</p>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Email</label>
+                    <input type="email" value="demo@socialflow.com" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-transparent focus:ring-2 focus:ring-primary outline-none" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Password</label>
+                    <input type="password" value="password" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-transparent focus:ring-2 focus:ring-primary outline-none" required>
+                </div>
+                <button type="submit" class="w-full bg-primary hover:bg-indigo-600 text-white font-semibold py-2.5 rounded-lg transition shadow-lg shadow-indigo-500/30">Sign In</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- CONNECTION MODAL (Simulated OAuth) -->
+    <div id="connection-modal" class="fixed inset-0 z-[55] hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="app.closeModal()"></div>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-surface rounded-xl shadow-2xl p-6 w-full max-w-md fade-in border border-gray-200 dark:border-slate-600">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="modal-title">Connect Platform</h3>
+                <button onclick="app.closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-times"></i></button>
+            </div>
+            
+            <!-- Step 1: Initiate -->
+            <div id="modal-step-1" class="text-center py-6">
+                <div id="modal-icon-large" class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl text-white mb-4 bg-twitter">
+                    <i class="fa-brands fa-twitter"></i>
+                </div>
+                <p class="text-gray-600 dark:text-gray-300 mb-6">You will be redirected to <span id="modal-platform-name" class="font-bold">Twitter</span> to authorize SocialFlow to post on your behalf.</p>
+                <div class="flex justify-center space-x-3 text-sm text-gray-400 mb-6">
+                    <div class="flex items-center"><i class="fa-solid fa-check text-green-500 mr-1"></i> Read Access</div>
+                    <div class="flex items-center"><i class="fa-solid fa-check text-green-500 mr-1"></i> Write Access</div>
+                </div>
+                <button onclick="app.simulateOAuth()" class="w-full bg-primary hover:bg-indigo-600 text-white font-semibold py-2 rounded-lg transition">
+                    Authorize <span id="modal-btn-name">Twitter</span>
+                </button>
+            </div>
+
+            <!-- Step 2: Loading -->
+            <div id="modal-step-2" class="hidden text-center py-8">
+                <div class="loader mx-auto mb-4"></div>
+                <p class="text-gray-500 text-sm">Connecting to server...</p>
+            </div>
+
+            <!-- Step 3: Success -->
+            <div id="modal-step-3" class="hidden text-center py-6">
+                <div class="w-16 h-16 bg-green-100 text-green-500 rounded-full mx-auto flex items-center justify-center text-3xl mb-4">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h4 class="text-lg font-bold mb-2">Connection Successful!</h4>
+                <p class="text-gray-500 text-sm mb-6">Your account has been linked.</p>
+                <button onclick="app.closeModal()" class="w-full bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-800 dark:text-white font-medium py-2 rounded-lg transition">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP LAYOUT -->
+    <div id="app-layout" class="flex flex-1 h-full hidden">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-white dark:bg-surface border-r border-gray-200 dark:border-slate-700 flex flex-col justify-between transition-all duration-300 transform -translate-x-full md:translate-x-0 absolute md:relative z-40 h-full" id="sidebar">
+            <div>
+                <div class="h-16 flex items-center px-6 border-b border-gray-100 dark:border-slate-700">
+                    <i class="fa-solid fa-share-nodes text-primary text-xl mr-3"></i>
+                    <span class="font-bold text-lg tracking-tight">SocialFlow</span>
+                </div>
+                <nav class="p-4 space-y-1">
+                    <button onclick="router.navigate('dashboard')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition group active-nav" data-target="dashboard">
+                        <i class="fa-solid fa-grid-2 group-hover:text-primary transition"></i><span>Dashboard</span>
+                    </button>
+                    <button onclick="router.navigate('create')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition group" data-target="create">
+                        <i class="fa-solid fa-pen-nib group-hover:text-primary transition"></i><span>Create Post</span>
+                    </button>
+                    <button onclick="router.navigate('schedule')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition group" data-target="schedule">
+                        <i class="fa-solid fa-calendar-days group-hover:text-primary transition"></i><span>Schedule Queue</span>
+                    </button>
+                    <button onclick="router.navigate('analytics')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition group" data-target="analytics">
+                        <i class="fa-solid fa-chart-pie group-hover:text-primary transition"></i><span>Analytics</span>
+                    </button>
+                    <button onclick="router.navigate('settings')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition group" data-target="settings">
+                        <i class="fa-solid fa-plug group-hover:text-primary transition"></i><span>Connections</span>
+                    </button>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-100 dark:border-slate-700">
+                <div class="flex items-center space-x-3 mb-4">
+                    <img src="https://picsum.photos/seed/user1/40/40" class="w-10 h-10 rounded-full border-2 border-white dark:border-slate-600" alt="Avatar">
+                    <div><p class="text-sm font-medium">Alex Designer</p><p class="text-xs text-gray-500">@alex_design</p></div>
+                </div>
+                <button onclick="auth.logout()" class="w-full flex items-center justify-center space-x-2 px-4 py-2 text-sm text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition">
+                    <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+            <header class="h-16 bg-white/80 dark:bg-surface/80 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between px-6 z-30">
+                <div class="flex items-center">
+                    <button onclick="ui.toggleSidebar()" class="md:hidden mr-4 text-gray-500"><i class="fa-solid fa-bars text-xl"></i></button>
+                    <h2 id="page-title" class="text-xl font-semibold">Dashboard</h2>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="ui.toggleTheme()" class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-yellow-400 hover:ring-2 ring-primary transition">
+                        <i class="fa-solid fa-moon dark:hidden"></i><i class="fa-solid fa-sun hidden dark:block"></i>
+                    </button>
+                    <div class="relative"><button class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-slate-700 text-gray-600 relative"><i class="fa-regular fa-bell"></i><span class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full"></span></button></div>
+                </div>
+            </header>
+
+            <div id="content-area" class="flex-1 overflow-y-auto p-6 relative">
+                
+                <!-- VIEW: DASHBOARD -->
+                <section id="view-dashboard" class="space-y-6 fade-in">
+                    <!-- Global Stats -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white dark:bg-surface p-5 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700">
+                            <div class="flex justify-between items-start"><div><p class="text-xs font-semibold text-gray-400 uppercase">Total Followers</p><h3 class="text-2xl font-bold mt-1">124.5K</h3></div><div class="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div>
+                        </div>
+                        <div class="bg-white dark:bg-surface p-5 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700">
+                            <div class="flex justify-between items-start"><div><p class="text-xs font-semibold text-gray-400 uppercase">Engagement Rate</p><h3 class="text-2xl font-bold mt-1">4.8%</h3></div><div class="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-heart"></i></div></div>
+                        </div>
+                        <div class="bg-white dark:bg-surface p-5 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700">
+                            <div class="flex justify-between items-start"><div><p class="text-xs font-semibold text-gray-400 uppercase">Scheduled</p><h3 class="text-2xl font-bold mt-1" id="dash-scheduled-count">0</h3></div><div class="w-10 h-10 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center"><i class="fa-regular fa-clock"></i></div></div>
+                        </div>
+                    </div>
+
+                    <!-- Platform Breakdown (NEW) -->
+                    <div>
+                        <h3 class="font-semibold text-gray-700 dark:text-gray-200 mb-4">Platform Breakdown</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="platform-cards-container">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: CREATE POST (With Dynamic Limits) -->
+                <section id="view-create" class="hidden max-w-4xl mx-auto fade-in">
+                    <div class="bg-white dark:bg-surface rounded-xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100 dark:border-slate-700"><h2 class="text-lg font-semibold">Compose New Post</h2></div>
+                        <div class="p-6">
+                            <form id="create-post-form" class="space-y-6">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Select Platforms</label>
+                                    <div class="flex flex-wrap gap-3" id="platform-selector">
+                                        <!-- Generated by JS for dynamic limits -->
+                                    </div>
+                                </div>
+                                <div>
+                                    <textarea id="post-content" rows="5" class="w-full p-4 rounded-lg border border-gray-200 dark:border-slate-600 bg-transparent resize-none focus:ring-2 focus:ring-primary outline-none" placeholder="What's happening?" required></textarea>
+                                    <div class="flex justify-between mt-1 text-xs text-gray-400">
+                                        <span id="limit-warning" class="text-red-500 hidden">Character limit exceeded!</span>
+                                        <span class="ml-auto"><span id="char-count">0</span>/<span id="max-chars">280</span></span>
+                                    </div>
+                                </div>
+                                <!-- Media & Schedule (Simplified for brevity) -->
+                                <div class="border-2 border-dashed border-gray-300 dark:border-slate-600 rounded-lg p-6 text-center hover:bg-gray-50 cursor-pointer" onclick="document.getElementById('media-upload').click()">
+                                    <input type="file" id="media-upload" class="hidden" accept="image/*" onchange="app.handleImageUpload(this)">
+                                    <div id="upload-placeholder"><i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-400 mb-2"></i><p class="text-sm text-gray-500">Upload Media</p></div>
+                                    <div id="image-preview-container" class="hidden relative inline-block"><img id="image-preview" src="" class="max-h-48 rounded-lg mx-auto"><button type="button" onclick="event.stopPropagation(); app.removeImage();" class="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs"><i class="fa-solid fa-times"></i></button></div>
+                                </div>
+                                <div class="flex justify-end space-x-3 pt-4 border-t border-gray-100 dark:border-slate-700">
+                                    <button type="submit" class="px-6 py-2 rounded-lg bg-primary hover:bg-indigo-600 text-white font-medium shadow-lg shadow-indigo-500/30 transition">Post Now</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: SCHEDULE QUEUE (With Filtering) -->
+                <section id="view-schedule" class="hidden fade-in">
+                    <div class="bg-white dark:bg-surface rounded-xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <h3 class="font-semibold text-lg">Queue Manager</h3>
+                            <!-- Platform Filter Tabs -->
+                            <div class="flex bg-gray-100 dark:bg-slate-700 p-1 rounded-lg" id="queue-filters">
+                                <button onclick="app.filterQueue('all')" class="px-4 py-1.5 rounded-md text-sm font-medium bg-white dark:bg-slate-600 shadow-sm transition text-gray-800 dark:text-white" data-filter="all">All</button>
+                                <button onclick="app.filterQueue('twitter')" class="px-4 py-1.5 rounded-md text-sm font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 transition" data-filter="twitter"><i class="fa-brands fa-twitter mr-1"></i></button>
+                                <button onclick="app.filterQueue('instagram')" class="px-4 py-1.5 rounded-md text-sm font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 transition" data-filter="instagram"><i class="fa-brands fa-instagram mr-1"></i></button>
+                                <button onclick="app.filterQueue('facebook')" class="px-4 py-1.5 rounded-md text-sm font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 transition" data-filter="facebook"><i class="fa-brands fa-facebook-f mr-1"></i></button>
+                            </div>
+                        </div>
+                        <div class="divide-y divide-gray-100 dark:divide-slate-700" id="schedule-list">
+                            <!-- Injected JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: SETTINGS / CONNECTIONS -->
+                <section id="view-settings" class="hidden fade-in">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="flex justify-between items-end mb-6">
+                            <div>
+                                <h3 class="text-lg font-semibold">Manage Connections</h3>
+                                <p class="text-sm text-gray-500">Connect your social accounts to start posting.</p>
+                            </div>
+                            <button onclick="router.navigate('create')" class="text-primary text-sm font-medium hover:underline">Create a post instead</button>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 gap-4" id="settings-accounts-list">
+                            <!-- Injected JS -->
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- CONFIG & STATE ---
+        const PLATFORM_CONFIG = {
+            twitter: { name: 'Twitter (X)', icon: 'fa-twitter', color: 'text-twitter', bg: 'bg-twitter', limit: 280 },
+            instagram: { name: 'Instagram', icon: 'fa-instagram', color: 'text-instagram', bg: 'bg-instagram', limit: 2200 },
+            facebook: { name: 'Facebook', icon: 'fa-facebook-f', color: 'text-facebook', bg: 'bg-facebook', limit: 63206 },
+            tiktok: { name: 'TikTok', icon: 'fa-tiktok', color: 'text-tiktok', bg: 'bg-tiktok', limit: 150 }
+        };
+
+        const mockData = {
+            user: { name: 'Alex Designer', avatar: 'https://picsum.photos/seed/user1/200/200' },
+            accounts: [
+                { id: 'tw_1', platform: 'twitter', name: '@alex_design', connected: true, followers: 12000, role: 'Owner' },
+                { id: 'fb_1', platform: 'facebook', name: 'Alex Design Studio', connected: true, followers: 4500, role: 'Admin' },
+                { id: 'in_1', platform: 'instagram', name: '@alex.design', connected: false, followers: 0, role: '' },
+                { id: 'tk_1', platform: 'tiktok', name: '@alex_ux', connected: false, followers: 0, role: '' }
+            ],
+            posts: [
+                { id: 101, content: "New design system released! #ui #ux", platforms: ['twitter', 'facebook'], image: null, status: 'published', scheduledFor: null, publishedAt: new Date(Date.now() - 86400000).toISOString(), stats: { likes: 45, shares: 12 } },
+                { id: 102, content: "Working on dark mode concepts 🌙", platforms: ['instagram', 'twitter'], image: 'https://picsum.photos/seed/ui/400/300', status: 'scheduled', scheduledFor: new Date(Date.now() + 3600000).toISOString(), publishedAt: null, stats: { likes: 0, shares: 0 } },
+                { id: 103, content: "Throwback to our first client project.", platforms: ['facebook'], image: null, status: 'scheduled', scheduledFor: new Date(Date.now() + 7200000).toISOString(), publishedAt: null, stats: { likes: 0, shares: 0 } }
+            ]
+        };
+
+        let state = JSON.parse(localStorage.getItem('socialflow_state')) || mockData;
+        let currentQueueFilter = 'all';
+
+        const saveState = () => localStorage.setItem('socialflow_state', JSON.stringify(state));
+
+        // --- AUTH ---
+        const auth = {
+            check: () => {
+                const isLoggedIn = sessionStorage.getItem('sf_logged_in');
+                if (isLoggedIn) {
+                    document.getElementById('view-login').classList.add('hidden');
+                    document.getElementById('app-layout').classList.remove('hidden');
+                    app.init();
+                } else {
+                    document.getElementById('view-login').classList.remove('hidden');
+                    document.getElementById('app-layout').classList.add('hidden');
+                }
+            },
+            login: (e) => {
+                e.preventDefault();
+                const btn = e.target.querySelector('button');
+                btn.innerHTML = '<div class="loader mx-auto"></div>';
+                setTimeout(() => {
+                    sessionStorage.setItem('sf_logged_in', 'true');
+                    ui.toast('Welcome back, Alex!', 'success');
+                    auth.check();
+                }, 1000);
+            },
+            logout: () => { sessionStorage.removeItem('sf_logged_in'); window.location.reload(); }
+        };
+
+        // --- ROUTER ---
+        const router = {
+            navigate: (viewId) => {
+                document.querySelectorAll('main section').forEach(el => el.classList.add('hidden'));
+                const target = document.getElementById(`view-${viewId}`);
+                if (target) { target.classList.remove('hidden'); target.classList.remove('fade-in'); void target.offsetWidth; target.classList.add('fade-in'); }
+                
+                document.querySelectorAll('.nav-item').forEach(el => {
+                    const isActive = el.dataset.target === viewId;
+                    el.classList.toggle('bg-gray-100', isActive);
+                    el.classList.toggle('dark:bg-slate-700', isActive);
+                    el.classList.toggle('text-primary', isActive);
+                    el.classList.toggle('text-gray-600', !isActive);
+                    el.classList.toggle('dark:text-gray-300', !isActive);
+                });
+
+                const titles = { 'dashboard': 'Dashboard', 'create': 'Create Post', 'schedule': 'Schedule Queue', 'analytics': 'Analytics', 'settings': 'Connections' };
+                document.getElementById('page-title').innerText = titles[viewId];
+                if(window.innerWidth < 768) document.getElementById('sidebar').classList.add('-translate-x-full');
+                app.refresh();
+            }
+        };
+
+        // --- UI HELPERS ---
+        const ui = {
+            toggleTheme: () => {
+                document.documentElement.classList.toggle('dark');
+                localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+            },
+            toggleSidebar: () => document.getElementById('sidebar').classList.toggle('-translate-x-full'),
+            toast: (msg, type = 'success') => {
+                const container = document.getElementById('toast-container');
+                const el = document.createElement('div');
+                el.className = `toast ${type}`;
+                const icon = type === 'success' ? 'fa-check-circle text-green-500' : 'fa-exclamation-circle text-red-500';
+                el.innerHTML = `<i class="fa-solid ${icon} text-xl"></i> <span>${msg}</span>`;
+                container.appendChild(el);
+                setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+            }
+        };
+
+        // --- APP LOGIC ---
+        const app = {
+            imageTemp: null,
+            activeModalPlatform: null,
+
+            init: () => {
+                if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
+                app.renderPlatformSelector(); // Init dynamic checkboxes
+                app.refresh();
+                setInterval(app.checkSchedule, 5000);
+            },
+
+            refresh: () => {
+                app.renderDashboard();
+                app.renderQueue();
+                app.renderConnections();
+            },
+
+            // 1. Platform Specific Dashboard Cards
+            renderDashboard: () => {
+                const container = document.getElementById('platform-cards-container');
+                const connected = state.accounts.filter(a => a.connected);
+                
+                // Update global stats
+                document.getElementById('dash-scheduled-count').innerText = state.posts.filter(p => p.status === 'scheduled').length;
+
+                if (connected.length === 0) {
+                    container.innerHTML = `<div class="col-span-full p-8 border-2 border-dashed border-gray-300 rounded-xl text-center text-gray-400">No platforms connected. Go to Settings to add one.</div>`;
+                    return;
+                }
+
+                container.innerHTML = connected.map(acc => {
+                    const cfg = PLATFORM_CONFIG[acc.platform];
+                    return `
+                    <div class="bg-white dark:bg-surface p-4 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center space-x-4">
+                        <div class="w-12 h-12 ${cfg.bg} rounded-lg flex items-center justify-center text-white text-xl shadow-md">
+                            <i class="fa-brands ${cfg.icon}"></i>
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-medium text-sm">${cfg.name}</p>
+                            <p class="text-xs text-gray-500">@${acc.name.replace('@','')}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-lg">${(acc.followers/1000).toFixed(1)}k</p>
+                            <p class="text-xs text-gray-400">Followers</p>
+                        </div>
+                    </div>`;
+                }).join('');
+            },
+
+            // 2. Dynamic Platform Selector & Limits
+            renderPlatformSelector: () => {
+                const container = document.getElementById('platform-selector');
+                container.innerHTML = Object.keys(PLATFORM_CONFIG).map(key => {
+                    const p = PLATFORM_CONFIG[key];
+                    return `
+                    <label class="cursor-pointer group">
+                        <input type="checkbox" name="platform" value="${key}" class="peer sr-only" onchange="app.updateCharLimit()" ${key === 'twitter' ? 'checked' : ''}>
+                        <div class="px-4 py-2 rounded-lg border border-gray-200 dark:border-slate-600 peer-checked:bg-gray-800 peer-checked:text-white peer-checked:border-gray-800 dark:peer-checked:bg-white dark:peer-checked:text-black dark:peer-checked:border-white transition flex items-center space-x-2">
+                            <i class="fa-brands ${p.icon}"></i> <span>${p.name}</span>
+                        </div>
+                    </label>`;
+                }).join('');
+                app.updateCharLimit();
+            },
+
+            updateCharLimit: () => {
+                const selected = Array.from(document.querySelectorAll('input[name="platform"]:checked')).map(cb => cb.value);
+                const content = document.getElementById('post-content').value;
+                const countSpan = document.getElementById('char-count');
+                const maxSpan = document.getElementById('max-chars');
+                const warning = document.getElementById('limit-warning');
+
+                if (selected.length === 0) {
+                    maxSpan.innerText = '0';
+                    countSpan.innerText = '0';
+                    return;
+                }
+
+                // Find lowest limit among selected platforms
+                const limits = selected.map(s => PLATFORM_CONFIG[s].limit);
+                const minLimit = Math.min(...limits);
+                
+                maxSpan.innerText = minLimit;
+                countSpan.innerText = content.length;
+                
+                if (content.length > minLimit) {
+                    countSpan.classList.add('text-red-500');
+                    warning.classList.remove('hidden');
+                } else {
+                    countSpan.classList.remove('text-red-500');
+                    warning.classList.add('hidden');
+                }
+            },
+
+            // 3. Queue Filtering
+            filterQueue: (filter) => {
+                currentQueueFilter = filter;
+                // Update Tab UI
+                document.querySelectorAll('#queue-filters button').forEach(btn => {
+                    const isActive = btn.dataset.filter === filter;
+                    btn.className = isActive 
+                        ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-white dark:bg-slate-600 shadow-sm transition text-gray-800 dark:text-white'
+                        : 'px-4 py-1.5 rounded-md text-sm font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 transition';
+                });
+                app.renderQueue();
+            },
+
+            renderQueue: () => {
+                const list = document.getElementById('schedule-list');
+                let posts = state.posts.filter(p => p.status === 'scheduled' || p.status === 'published');
+                
+                // Filter Logic
+                if (currentQueueFilter !== 'all') {
+                    posts = posts.filter(p => p.platforms.includes(currentQueueFilter));
+                }
+
+                posts.sort((a,b) => new Date(b.publishedAt || b.scheduledFor) - new Date(a.publishedAt || a.scheduledFor));
+
+                if (posts.length === 0) {
+                    list.innerHTML = `<div class="p-8 text-center text-gray-500">No posts found for this filter.</div>`;
+                    return;
+                }
+
+                list.innerHTML = posts.map(p => {
+                    const date = p.status === 'published' ? new Date(p.publishedAt) : new Date(p.scheduledFor);
+                    return `
+                    <div class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700/50 transition">
+                        <div class="flex items-start space-x-4 mb-4 sm:mb-0">
+                            <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-slate-700 flex-shrink-0 overflow-hidden">
+                                ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex items-center justify-center text-gray-400"><i class="fa-regular fa-image"></i></div>`}
+                            </div>
+                            <div>
+                                <div class="flex space-x-2 mb-1">
+                                    ${p.platforms.map(plat => `<span class="w-5 h-5 rounded-full flex items-center justify-center text-xs text-white ${PLATFORM_CONFIG[plat].bg}"><i class="fa-brands ${PLATFORM_CONFIG[plat].icon}"></i></span>`).join('')}
+                                </div>
+                                <p class="text-sm text-gray-800 dark:text-gray-200 line-clamp-2">${p.content}</p>
+                                <div class="flex items-center space-x-2 mt-2 text-xs text-gray-500">
+                                    <i class="fa-regular ${p.status === 'published' ? 'fa-circle-check text-green-500' : 'fa-clock text-orange-500'}"></i>
+                                    <span>${p.status === 'published' ? 'Published' : 'Scheduled'}: ${date.toLocaleString()}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="app.deletePost(${p.id})" class="p-2 text-gray-400 hover:text-red-500 transition"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                `}).join('');
+            },
+
+            // 4. Connection Management (Simulated OAuth)
+            renderConnections: () => {
+                const list = document.getElementById('settings-accounts-list');
+                list.innerHTML = Object.keys(PLATFORM_CONFIG).map(key => {
+                    const cfg = PLATFORM_CONFIG[key];
+                    const acc = state.accounts.find(a => a.platform === key);
+                    const isConnected = acc && acc.connected;
+
+                    return `
+                    <div class="bg-white dark:bg-surface p-4 rounded-xl border border-gray-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center space-x-4 w-full sm:w-auto">
+                            <div class="w-12 h-12 ${cfg.bg} rounded-full flex items-center justify-center text-white text-xl shadow-lg">
+                                <i class="fa-brands ${cfg.icon}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold">${cfg.name}</h4>
+                                <p class="text-sm text-gray-500">${isConnected ? `Connected as ${acc.name}` : 'Not Connected'}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 w-full sm:w-auto justify-between sm:justify-end">
+                            ${isConnected 
+                                ? `<div class="text-right mr-2 hidden sm:block"><span class="text-xs text-gray-400 block">Role</span><span class="text-sm font-medium">${acc.role}</span></div>`
+                                : ''
+                            }
+                            <button onclick="${isConnected ? `app.disconnect('${key}')` : `app.openConnectModal('${key}')`}" 
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition w-full sm:w-auto ${isConnected ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-primary text-white hover:bg-indigo-600'}">
+                                ${isConnected ? 'Disconnect' : 'Connect'}
+                            </button>
+                        </div>
+                    </div>`;
+                }).join('');
+            },
+
+            openConnectModal: (platformKey) => {
+                app.activeModalPlatform = platformKey;
+                const cfg = PLATFORM_CONFIG[platformKey];
+                
+                // Set Modal Content
+                document.getElementById('modal-title').innerText = `Connect ${cfg.name}`;
+                document.getElementById('modal-platform-name').innerText = cfg.name;
+                document.getElementById('modal-btn-name').innerText = cfg.name;
+                
+                const iconContainer = document.getElementById('modal-icon-large');
+                iconContainer.className = `w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl text-white mb-4 ${cfg.bg}`;
+                iconContainer.innerHTML = `<i class="fa-brands ${cfg.icon}"></i>`;
+
+                // Reset Steps
+                document.getElementById('modal-step-1').classList.remove('hidden');
+                document.getElementById('modal-step-2').classList.add('hidden');
+                document.getElementById('modal-step-3').classList.add('hidden');
+                
+                document.getElementById('connection-modal').classList.remove('hidden');
+            },
+
+            simulateOAuth: () => {
+                // Show Loading
+                document.getElementById('modal-step-1').classList.add('hidden');
+                document.getElementById('modal-step-2').classList.remove('hidden');
+
+                setTimeout(() => {
+                    // Success
+                    document.getElementById('modal-step-2').classList.add('hidden');
+                    document.getElementById('modal-step-3').classList.remove('hidden');
+                    
+                    // Update State
+                    const acc = state.accounts.find(a => a.platform === app.activeModalPlatform);
+                    if(acc) {
+                        acc.connected = true;
+                        acc.followers = Math.floor(Math.random() * 5000) + 500; // Random followers
+                        acc.role = 'Admin';
+                        acc.name = '@user_' + Math.floor(Math.random() * 999);
+                    }
+                    saveState();
+                    app.refresh();
+                }, 1500);
+            },
+
+            closeModal: () => {
+                document.getElementById('connection-modal').classList.add('hidden');
+            },
+
+            disconnect: (platformKey) => {
+                if(confirm('Are you sure you want to disconnect this account? Scheduled posts for this platform will be cancelled.')) {
+                    const acc = state.accounts.find(a => a.platform === platformKey);
+                    if(acc) acc.connected = false;
+                    
+                    // Remove this platform from scheduled posts
+                    state.posts.forEach(p => {
+                        p.platforms = p.platforms.filter(pl => pl !== platformKey);
+                        if(p.platforms.length === 0 && p.status === 'scheduled') {
+                            p.status = 'draft'; // Or delete
+                        }
+                    });
+                    
+                    saveState();
+                    app.refresh();
+                    ui.toast(`${PLATFORM_CONFIG[platformKey].name} disconnected.`);
+                }
+            },
+
+            // --- UTILS ---
+            handleImageUpload: (input) => {
+                if (input.files && input.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        app.imageTemp = e.target.result;
+                        document.getElementById('image-preview').src = e.target.result;
+                        document.getElementById('upload-placeholder').classList.add('hidden');
+                        document.getElementById('image-preview-container').classList.remove('hidden');
+                    };
+                    reader.readAsDataURL(input.files[0]);
+                }
+            },
+            removeImage: () => {
+                app.imageTemp = null;
+                document.getElementById('media-upload').value = '';
+                document.getElementById('upload-placeholder').classList.remove('hidden');
+                document.getElementById('image-preview-container').classList.add('hidden');
+            },
+            submitPost: (e) => {
+                e.preventDefault();
+                const selected = Array.from(document.querySelectorAll('input[name="platform"]:checked')).map(cb => cb.value);
+                if(selected.length === 0) { ui.toast('Select a platform', 'error'); return; }
+                
+                const content = document.getElementById('post-content').value;
+                
+                // Mock Submit
+                const newPost = {
+                    id: Date.now(),
+                    content: content,
+                    platforms: selected,
+                    image: app.imageTemp,
+                    status: 'published',
+                    scheduledFor: null,
+                    publishedAt: new Date().toISOString(),
+                    stats: { likes: 0, shares: 0 }
+                };
+                state.posts.unshift(newPost);
+                saveState();
+                
+                document.getElementById('create-post-form').reset();
+                app.removeImage();
+                app.updateCharLimit();
+                ui.toast('Post published successfully!');
+                router.navigate('dashboard');
+            },
+            deletePost: (id) => {
+                if(confirm('Delete this post?')) {
+                    state.posts = state.posts.filter(p => p.id !== id);
+                    saveState();
+                    app.refresh();
+                }
+            },
+            checkSchedule: () => {
+                // Simple cron to publish scheduled posts
+                const now = new Date();
+                let changed = false;
+                state.posts.forEach(p => {
+                    if (p.status === 'scheduled' && new Date(p.scheduledFor) <= now) {
+                        p.status = 'published';
+                        p.publishedAt = now.toISOString();
+                        ui.toast(`Post published to ${p.platforms.join(', ')}`);
+                        changed = true;
+                    }
+                });
+                if(changed) { saveState(); app.refresh(); }
+            }
+        };
+
+        document.getElementById('login-form').addEventListener('submit', auth.login);
+        document.getElementById('create-post-form').addEventListener('submit', app.submitPost);
+        document.getElementById('post-content').addEventListener('input', app.updateCharLimit);
+
+        document.addEventListener('DOMContentLoaded', auth.check);
+    </script>
+</body>
+</html>
